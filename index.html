@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Ma Boutique Pro</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 86px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .badge { font-size: .78rem; background: var(--primary-soft); color: var(--primary); padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+    main { max-width: 980px; margin: 14px auto; padding: 0 12px; }
+    .grid { display: grid; gap: 12px; }
+    .cols-2 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+    }
+    .kpi-label { font-size: .8rem; color: var(--muted); }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 4px; }
+    h2 { margin: 0 0 10px; font-size: 1rem; }
+    label { display: block; font-size: .82rem; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+    input, textarea, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: .95rem; background: #fff; color: var(--text);
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    button {
+      border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer;
+      background: var(--primary); color: #fff; font-size: .92rem;
+    }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.danger { background: #fee2e2; color: var(--danger); }
+    button.ok { background: #dcfce7; color: var(--ok); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .product-card { display: flex; gap: 12px; align-items: center; border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #fff; }
+    .thumb { width: 68px; height: 68px; border-radius: 10px; object-fit: cover; background: #e2e8f0; flex-shrink: 0; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .stock-low { color: var(--warn); font-weight: 700; }
+    .stock-out { color: var(--danger); font-weight: 700; }
+    .report-box {
+      white-space: pre-wrap; background: #0f172a; color: #f8fafc;
+      padding: 12px; border-radius: 12px; font-size: .85rem; line-height: 1.45;
+    }
+    .line-item {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: #f8fafc;
+      display: grid; gap: 8px;
+    }
+    .line-grid { display: grid; grid-template-columns: 2fr 1fr 1.2fr auto; gap: 8px; align-items: end; }
+    @media (max-width: 640px) { .line-grid { grid-template-columns: 1fr 1fr; } }
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: #fff; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(6, 1fr);
+    }
+    .nav-btn {
+      background: transparent; color: var(--muted); border-radius: 0;
+      padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: .7rem; font-weight: 600;
+    }
+    .nav-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .nav-btn.active { color: var(--primary); background: var(--primary-soft); }
+    .toast {
+      position: fixed; top: 64px; right: 14px; z-index: 50;
+      background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px;
+      font-size: .88rem; display: none;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    .summary-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .summary-line { display: flex; justify-content: space-between; margin: 4px 0; font-size: .92rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Ma Boutique Pro</h1>
+    <span class="badge" id="headerStats">0 produits</span>
+  </header>
+
+  <div class="toast" id="toast"></div>
+
+  <main>
+    
+    <section id="tab-accueil" class="tab-view active grid">
+      <div class="grid cols-3">
+        <div class="card"><div class="kpi-label">Total encaissé</div><div class="kpi-val" id="kpiCA">0</div></div>
+        <div class="card"><div class="kpi-label">Comptes rendus</div><div class="kpi-val" id="kpiSales">0</div></div>
+        <div class="card"><div class="kpi-label">Articles en stock</div><div class="kpi-val" id="kpiStock">0</div></div>
+      </div>
+      <div class="card">
+        <h2>Résumé du jour</h2>
+        <div id="todaySummary" class="muted">Aucun compte rendu aujourd'hui.</div>
+      </div>
+      <div class="card">
+        <h2>Alertes stock bas (≤ 3)</h2>
+        <div id="lowStockList" class="muted">Aucun produit en stock bas.</div>
+      </div>
+      <div class="card">
+        <h2>Dernier compte rendu</h2>
+        <div id="lastReportBox" class="report-box">Aucun achat enregistré pour le moment.</div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="copyLastReport()">Copier le compte rendu</button>
+          <button class="secondary" onclick="shareLastWhatsApp()">WhatsApp</button>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="tab-caisse" class="tab-view grid cols-2">
+      <div class="card">
+        <h2>Formulaire de compte rendu d'achat</h2>
+
+        <label>Date de l'achat / du compte rendu</label>
+        <input type="date" id="saleDate" />
+
+        <label>Nom du client (texte libre)</label>
+        <input id="buyerName" placeholder="Ex. Aïssatou / Client passage" />
+
+        <div class="grid cols-2">
+          <div>
+            <label>Récupération</label>
+            <select id="deliveryMode" onchange="toggleDeliveryFields()">
+              <option value="boutique">Venu chercher à la boutique</option>
+              <option value="livraison">Livraison</option>
+            </select>
+          </div>
+          <div id="deliveryFeeWrap" style="display:none;">
+            <label>Montant payé pour la livraison</label>
+            <input type="number" id="deliveryFee" min="0" step="any" value="0" oninput="recalcForm()" />
+          </div>
+        </div>
+
+        <div id="deliveryAddressWrap" style="display:none;">
+          <label>Lieu / Adresse de livraison (texte libre)</label>
+          <input id="buyerAddress" placeholder="Ex. Quartier, ville, pays, repère..." />
+        </div>
+
+        <label>Produits achetés (1 pièce, 2, 10, etc. + prix payé)</label>
+        <div id="saleLines" class="grid"></div>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="secondary" onclick="addSaleLine()">+ Ajouter une ligne produit</button>
+        </div>
+
+        <label>Mode de paiement / Note</label>
+        <input id="buyerNote" placeholder="Ex. Cash, Orange Money, payé en totalité..." />
+
+        <div class="summary-box" style="margin-top:12px;">
+          <div class="summary-line"><span>Sous-total produits :</span><strong id="sumProducts">0</strong></div>
+          <div class="summary-line"><span>Livraison :</span><strong id="sumDelivery">0</strong></div>
+          <div class="summary-line"><span>TOTAL PAYÉ PAR LE CLIENT :</span><strong id="sumTotal">0</strong></div>
+        </div>
+
+        <button class="ok" style="width:100%; margin-top:12px;" onclick="submitSaleReport()">
+          Enregistrer & générer le compte rendu
+        </button>
+
+        <label style="margin-top:14px;">Compte rendu généré</label>
+        <div id="posReportBox" class="report-box">Remplissez le formulaire et validez pour générer le compte rendu.</div>
+        <div class="row" style="margin-top:8px;">
+          <button onclick="copyText(document.getElementById('posReportBox').textContent)">Copier</button>
+          <button class="secondary" onclick="shareWhatsApp(document.getElementById('posReportBox').textContent)">WhatsApp</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Catalogue rapide (clic = ajouter au formulaire)</h2>
+        <input type="search" id="posSearch" placeholder="Rechercher un produit..." oninput="renderPOS()" />
+        <div id="posProducts" class="grid" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    
+    <section id="tab-produits" class="tab-view grid cols-2">
+      <div class="card">
+        <h2 id="prodFormTitle">Ajouter un produit</h2>
+        <input type="hidden" id="prodId" />
+        <label>Nom du produit</label>
+        <input id="prodName" placeholder="Ex. Sac cuir noir" />
+        <div class="grid cols-2">
+          <div>
+            <label>Prix unitaire indicatif</label>
+            <input type="number" id="prodPrice" min="0" step="any" placeholder="0" />
+          </div>
+          <div>
+            <label>Quantité en stock</label>
+            <input type="number" id="prodQty" min="0" step="1" placeholder="0" />
+          </div>
+        </div>
+        <label>Photo du produit</label>
+        <input type="file" id="prodPhoto" accept="image/*" />
+        <div class="row" style="margin-top:10px;">
+          <img id="prodPreview" class="thumb" alt="Aperçu" />
+          <span class="muted">Compressée automatiquement.</span>
+        </div>
+        <label>Description (optionnel)</label>
+        <textarea id="prodDesc" placeholder="Taille, couleur, référence..."></textarea>
+        <div class="row" style="margin-top:12px;">
+          <button onclick="saveProduct()">Enregistrer le produit</button>
+          <button class="secondary" onclick="resetProductForm()">Annuler</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Mes produits & quantités</h2>
+        <div id="productsList" class="grid"></div>
+      </div>
+    </section>
+
+    
+    <section id="tab-ventes" class="tab-view grid">
+      <div class="card">
+        <h2>Comptes rendus journaliers</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="date" id="filterDate" onchange="renderSales()" style="max-width:220px;" />
+          <button class="secondary" onclick="document.getElementById('filterDate').value=''; renderSales();">Tous les jours</button>
+          <button onclick="copyDailySummary()">Copier bilan du jour</button>
+        </div>
+        <div id="salesList" class="grid"></div>
+      </div>
+    </section>
+
+    
+    <section id="tab-clients" class="tab-view grid">
+      <div class="card">
+        <h2>Clients & livraisons</h2>
+        <div id="clientsList"></div>
+      </div>
+    </section>
+
+    
+    <section id="tab-docs" class="tab-view grid">
+      <div class="card">
+        <h2>Documents & sauvegarde</h2>
+        <div class="row">
+          <button onclick="exportCSV()">Exporter comptes rendus (CSV)</button>
+          <button class="secondary" onclick="exportJSON()">Sauvegarde complète (JSON)</button>
+          <label class="secondary" style="padding:10px 14px; border-radius:10px; cursor:pointer; margin:0;">
+            Importer JSON <input type="file" accept="application/json" style="display:none;" onchange="importJSON(event)" />
+          </label>
+          <button class="danger" onclick="clearAllData()">Réinitialiser</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="accueil" onclick="switchTab('accueil', this)">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Accueil
+    </button>
+    <button class="nav-btn" data-tab="caisse" onclick="switchTab('caisse', this)">
+      <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7zm3-2a3 3 0 0 1 6 0v2H9V5z"/></svg>Caisse
+    </button>
+    <button class="nav-btn" data-tab="produits" onclick="switchTab('produits', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zm0 9 8-4.5M12 12v9M12 12 4 7.5"/></svg>Produits
+    </button>
+    <button class="nav-btn" data-tab="ventes" onclick="switchTab('ventes', this)">
+      <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6m-6 4h4"/></svg>Ventes
+    </button>
+    <button class="nav-btn" data-tab="clients" onclick="switchTab('clients', this)">
+      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m9-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm11 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Clients
+    </button>
+    <button class="nav-btn" data-tab="docs" onclick="switchTab('docs', this)">
+      <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3zm3 5h6m-6 4h6"/></svg>Docs
+    </button>
+  </nav>
+
+  <script>
+    const KEY = "ma_boutique_pro_v2";
+    let state = loadState();
+    let draftPhoto = "";
+    let saleLines = [];
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(KEY));
+        if (raw && Array.isArray(raw.products) && Array.isArray(raw.sales)) return raw;
+      } catch {}
+      return { products: [], sales: [] };
+    }
+    function saveState() { localStorage.setItem(KEY, JSON.stringify(state)); }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.style.display = "block";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.style.display = "none", 2400);
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString("fr-FR"); }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+      document.getElementById("tab-" + tab).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderAll();
+    }
+
+    function toggleDeliveryFields() {
+      const isDelivery = document.getElementById("deliveryMode").value === "livraison";
+      document.getElementById("deliveryFeeWrap").style.display = isDelivery ? "block" : "none";
+      document.getElementById("deliveryAddressWrap").style.display = isDelivery ? "block" : "none";
+      if (!isDelivery) document.getElementById("deliveryFee").value = 0;
+      recalcForm();
+    }
+
+    function addSaleLine(productId = "", qty = 1, unitPrice = "") {
+      const p = state.products.find(x => x.id === productId);
+      saleLines.push({
+        id: "l_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        productId: productId || (state.products[0]?.id || ""),
+        customName: "",
+        qty: Math.max(1, Number(qty) || 1),
+        unitPrice: unitPrice !== "" ? Number(unitPrice) : (p ? Number(p.price) : 0)
+      });
+      renderSaleLines();
+      recalcForm();
+    }
+
+    function removeSaleLine(lineId) {
+      saleLines = saleLines.filter(l => l.id !== lineId);
+      if (!saleLines.length) addSaleLine();
+      else { renderSaleLines(); recalcForm(); }
+    }
+
+    function onLineProductChange(lineId, prodId) {
+      const line = saleLines.find(l => l.id === lineId);
+      if (!line) return;
+      line.productId = prodId;
+      const p = state.products.find(x => x.id === prodId);
+      if (p) line.unitPrice = Number(p.price || 0);
+      renderSaleLines();
+      recalcForm();
+    }
+
+    function renderSaleLines() {
+      const box = document.getElementById("saleLines");
+      const opts = `<option value="">-- Produit libre --</option>` +
+        state.products.map(p => `<option value="${p.id}">${p.name} (stock: ${p.qty})</option>`).join("");
+
+      box.innerHTML = saleLines.map(l => {
+        const p = state.products.find(x => x.id === l.productId);
+        return `
+          <div class="line-item">
+            <div class="line-grid">
+              <div>
+                <label style="margin:0 0 4px;">Produit</label>
+                <select onchange="onLineProductChange('${l.id}', this.value)">${opts}</select>
+              </div>
+              <div>
+                <label style="margin:0 0 4px;">Quantité</label>
+                <input type="number" min="1" step="1" value="${l.qty}" oninput="updateLine('${l.id}','qty',this.value)" />
+              </div>
+              <div>
+                <label style="margin:0 0 4px;">Prix payé / pièce</label>
+                <input type="number" min="0" step="any" value="${l.unitPrice}" oninput="updateLine('${l.id}','unitPrice',this.value)" />
+              </div>
+              <button type="button" class="danger" onclick="removeSaleLine('${l.id}')">✕</button>
+            </div>
+            ${!p ? `<input placeholder="Nom du produit si hors catalogue" value="${l.customName}" oninput="updateLine('${l.id}','customName',this.value)" />` : ""}
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("select").forEach((sel, idx) => {
+        sel.value = saleLines[idx]?.productId || "";
+      });
+    }
+
+    function updateLine(lineId, field, value) {
+      const line = saleLines.find(l => l.id === lineId);
+      if (!line) return;
+      if (field === "qty") line.qty = Math.max(1, Math.floor(Number(value) || 1));
+      else if (field === "unitPrice") line.unitPrice = Math.max(0, Number(value) || 0);
+      else line[field] = value;
+      recalcForm();
+    }
+
+    function recalcForm() {
+      const subtotal = saleLines.reduce((s, l) => s + (Number(l.qty || 0) * Number(l.unitPrice || 0)), 0);
+      const isDelivery = document.getElementById("deliveryMode").value === "livraison";
+      const deliveryFee = isDelivery ? Math.max(0, Number(document.getElementById("deliveryFee").value || 0)) : 0;
+      document.getElementById("sumProducts").textContent = fmt(subtotal);
+      document.getElementById("sumDelivery").textContent = fmt(deliveryFee);
+      document.getElementById("sumTotal").textContent = fmt(subtotal + deliveryFee);
+    }
+
+    function addProductToForm(prodId) {
+      const p = state.products.find(x => x.id === prodId);
+      if (!p) return;
+      if (saleLines.length === 1 && !saleLines[0].productId && !saleLines[0].customName) {
+        saleLines = [];
+      }
+      const existing = saleLines.find(l => l.productId === prodId);
+      if (existing) existing.qty += 1;
+      else addSaleLine(prodId, 1, p.price);
+      renderSaleLines();
+      recalcForm();
+      toast(p.name + " ajouté au formulaire.");
+    }
+
+    function buildReport(sale) {
+      const modeText = sale.deliveryMode === "livraison"
+        ? `Livraison (frais : ${fmt(sale.deliveryFee)})`
+        : "Boutique (venu chercher)";
+      const lines = [
+        "🧾 COMPTE RENDU D'ACHAT",
+        `Réf : ${sale.ref}`,
+        `Date : ${sale.date}`,
+        `Client : ${sale.buyer || "Non précisé"}`,
+        `Mode : ${modeText}`,
+        sale.deliveryMode === "livraison" && sale.address ? `Adresse : ${sale.address}` : null,
+        sale.note ? `Paiement / Note : ${sale.note}` : null,
+        "--- Articles ---",
+        ...sale.items.map(i => `• ${i.name} — ${i.qty} pièce(s) × ${fmt(i.unitPrice)} = ${fmt(i.qty * i.unitPrice)}`),
+        `Sous-total produits : ${fmt(sale.subtotal)}`,
+        sale.deliveryMode === "livraison" ? `Frais livraison : ${fmt(sale.deliveryFee)}` : null,
+        `TOTAL PAYÉ : ${fmt(sale.total)}`
+      ].filter(Boolean);
+      return lines.join("\n");
+    }
+
+    function submitSaleReport() {
+      const items = [];
+      let subtotal = 0;
+
+      for (const l of saleLines) {
+        const p = state.products.find(x => x.id === l.productId);
+        const name = p ? p.name : (l.customName || "").trim();
+        if (!name) continue;
+        const qty = Math.max(1, Math.floor(Number(l.qty || 1)));
+        const unitPrice = Math.max(0, Number(l.unitPrice || 0));
+        if (p) {
+          if (p.qty < qty) return toast(`Stock insuffisant pour ${p.name} (${p.qty} dispo).`);
+          p.qty -= qty;
+        }
+        items.push({ productId: p?.id || "", name, qty, unitPrice });
+        subtotal += qty * unitPrice;
+      }
+
+      if (!items.length) return toast("Ajoutez au moins un produit.");
+
+      const deliveryMode = document.getElementById("deliveryMode").value;
+      const deliveryFee = deliveryMode === "livraison"
+        ? Math.max(0, Number(document.getElementById("deliveryFee").value || 0))
+        : 0;
+
+      const sale = {
+        id: "v_" + Date.now(),
+        ref: "CR-" + String(state.sales.length + 1).padStart(4, "0"),
+        date: document.getElementById("saleDate").value || todayISO(),
+        buyer: document.getElementById("buyerName").value.trim(),
+        deliveryMode,
+        deliveryFee,
+        address: document.getElementById("buyerAddress").value.trim(),
+        note: document.getElementById("buyerNote").value.trim(),
+        items,
+        subtotal,
+        total: subtotal + deliveryFee
+      };
+      sale.report = buildReport(sale);
+
+      state.sales.unshift(sale);
+      saveState();
+
+      document.getElementById("posReportBox").textContent = sale.report;
+      document.getElementById("buyerName").value = "";
+      document.getElementById("buyerAddress").value = "";
+      document.getElementById("buyerNote").value = "";
+      document.getElementById("deliveryFee").value = 0;
+      saleLines = [];
+      addSaleLine();
+      renderAll();
+      toast("Compte rendu enregistré.");
+    }
+
+    document.getElementById("prodPhoto").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      draftPhoto = await compressImage(file, 480, 0.72);
+      document.getElementById("prodPreview").src = draftPhoto;
+    });
+
+    function compressImage(file, maxSize, quality) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function saveProduct() {
+      const id = document.getElementById("prodId").value || ("p_" + Date.now());
+      const name = document.getElementById("prodName").value.trim();
+      const price = Math.max(0, Number(document.getElementById("prodPrice").value || 0));
+      const qty = Math.max(0, Math.floor(Number(document.getElementById("prodQty").value || 0)));
+      const desc = document.getElementById("prodDesc").value.trim();
+      if (!name) return toast("Entrez un nom de produit.");
+
+      const existing = state.products.find(p => p.id === id);
+      const photo = draftPhoto || (existing ? existing.photo : "");
+      const item = { id, name, price, qty, desc, photo };
+
+      if (existing) Object.assign(existing, item);
+      else state.products.unshift(item);
+
+      saveState();
+      resetProductForm();
+      renderAll();
+      toast("Produit enregistré.");
+    }
+
+    function editProduct(id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("prodFormTitle").textContent = "Modifier le produit";
+      document.getElementById("prodId").value = p.id;
+      document.getElementById("prodName").value = p.name;
+      document.getElementById("prodPrice").value = p.price;
+      document.getElementById("prodQty").value = p.qty;
+      document.getElementById("prodDesc").value = p.desc || "";
+      draftPhoto = p.photo || "";
+      document.getElementById("prodPreview").src = draftPhoto || "";
+      switchTab("produits", document.querySelector('.nav-btn[data-tab="produits"]'));
+    }
+
+    function adjustQty(id, delta) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      p.qty = Math.max(0, p.qty + delta);
+      saveState();
+      renderAll();
+    }
+
+    function deleteProduct(id) {
+      state.products = state.products.filter(p => p.id !== id);
+      saveState();
+      renderAll();
+      toast("Produit supprimé.");
+    }
+
+    function resetProductForm() {
+      document.getElementById("prodFormTitle").textContent = "Ajouter un produit";
+      document.getElementById("prodId").value = "";
+      document.getElementById("prodName").value = "";
+      document.getElementById("prodPrice").value = "";
+      document.getElementById("prodQty").value = "";
+      document.getElementById("prodDesc").value = "";
+      document.getElementById("prodPhoto").value = "";
+      draftPhoto = "";
+      document.getElementById("prodPreview").removeAttribute("src");
+    }
+
+    function copyText(txt) { navigator.clipboard?.writeText(txt); toast("Copié."); }
+    function copyLastReport() { const last = state.sales[0]; if (!last) return toast("Aucun compte rendu."); copyText(last.report); }
+    function shareWhatsApp(txt) { window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank"); }
+    function shareLastWhatsApp() { const last = state.sales[0]; if (!last) return toast("Aucun compte rendu."); shareWhatsApp(last.report); }
+
+    function buildDailySummary(dateStr) {
+      const list = state.sales.filter(s => s.date === dateStr);
+      const total = list.reduce((s, x) => s + Number(x.total || 0), 0);
+      const deliv = list.reduce((s, x) => s + Number(x.deliveryFee || 0), 0);
+      const pieces = list.reduce((s, x) => s + x.items.reduce((a, i) => a + i.qty, 0), 0);
+      return [
+        `📊 BILAN DU JOUR — ${dateStr}`,
+        `Comptes rendus : ${list.length}`,
+        `Pièces vendues : ${pieces}`,
+        `Frais de livraison : ${fmt(deliv)}`,
+        `Total encaissé : ${fmt(total)}`
+      ].join("\n");
+    }
+    function copyDailySummary() {
+      const d = document.getElementById("filterDate").value || todayISO();
+      copyText(buildDailySummary(d));
+    }
+
+    function renderAll() {
+      const totalStock = state.products.reduce((s, p) => s + Number(p.qty || 0), 0);
+      const totalCA = state.sales.reduce((s, v) => s + Number(v.total || 0), 0);
+      document.getElementById("headerStats").textContent = `${state.products.length} produits · ${totalStock} en stock`;
+      document.getElementById("kpiCA").textContent = fmt(totalCA);
+      document.getElementById("kpiSales").textContent = state.sales.length;
+      document.getElementById("kpiStock").textContent = totalStock;
+
+      const today = todayISO();
+      const todaySales = state.sales.filter(s => s.date === today);
+      const todayTotal = todaySales.reduce((s, x) => s + Number(x.total || 0), 0);
+      const todayDeliv = todaySales.reduce((s, x) => s + Number(x.deliveryFee || 0), 0);
+      document.getElementById("todaySummary").textContent = todaySales.length
+        ? `${todaySales.length} achat(s) · Livraisons : ${fmt(todayDeliv)} · Total encaissé : ${fmt(todayTotal)}`
+        : "Aucun compte rendu aujourd'hui.";
+
+      const low = state.products.filter(p => p.qty <= 3);
+      document.getElementById("lowStockList").innerHTML = low.length
+        ? low.map(p => `<div class="${p.qty === 0 ? 'stock-out' : 'stock-low'}">${p.name} — ${p.qty} restant(s)</div>`).join("")
+        : "Aucun produit en stock bas.";
+
+      const last = state.sales[0];
+      document.getElementById("lastReportBox").textContent = last ? last.report : "Aucun achat enregistré pour le moment.";
+
+      renderProducts();
+      renderPOS();
+      renderSaleLines();
+      recalcForm();
+      renderSales();
+      renderClients();
+    }
+
+    function renderProducts() {
+      const box = document.getElementById("productsList");
+      if (!state.products.length) return box.innerHTML = '<div class="muted">Ajoutez votre premier produit avec photo et quantité.</div>';
+      box.innerHTML = state.products.map(p => `
+        <div class="product-card">
+          <img class="thumb" src="${p.photo || ''}" alt="${p.name}" />
+          <div style="flex:1;">
+            <strong>${p.name}</strong>
+            <div class="muted">${fmt(p.price)} · <span class="${p.qty === 0 ? 'stock-out' : p.qty <= 3 ? 'stock-low' : ''}">Stock : ${p.qty}</span></div>
+            ${p.desc ? `<div class="muted">${p.desc}</div>` : ""}
+            <div class="row" style="margin-top:6px;">
+              <button class="secondary" onclick="adjustQty('${p.id}', -1)">-1</button>
+              <button class="secondary" onclick="adjustQty('${p.id}', 1)">+1</button>
+              <button class="secondary" onclick="editProduct('${p.id}')">Modifier</button>
+              <button class="danger" onclick="deleteProduct('${p.id}')">Supprimer</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderPOS() {
+      const q = (document.getElementById("posSearch").value || "").toLowerCase();
+      const list = state.products.filter(p => p.name.toLowerCase().includes(q));
+      const box = document.getElementById("posProducts");
+      if (!list.length) return box.innerHTML = '<div class="muted">Aucun produit disponible.</div>';
+      box.innerHTML = list.map(p => `
+        <div class="product-card">
+          <img class="thumb" src="${p.photo || ''}" alt="${p.name}" />
+          <div style="flex:1;">
+            <strong>${p.name}</strong>
+            <div class="muted">${fmt(p.price)} · Stock: ${p.qty}</div>
+          </div>
+          <button ${p.qty <= 0 ? "disabled" : ""} onclick="addProductToForm('${p.id}')">+ Ajouter</button>
+        </div>
+      `).join("");
+    }
+
+    function renderSales() {
+      const filter = document.getElementById("filterDate").value;
+      const list = filter ? state.sales.filter(s => s.date === filter) : state.sales;
+      const box = document.getElementById("salesList");
+      if (!list.length) return box.innerHTML = '<div class="muted">Aucun compte rendu pour cette sélection.</div>';
+      box.innerHTML = list.map(s => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${s.ref} — ${s.buyer || "Client libre"}</strong>
+            <strong>${fmt(s.total)}</strong>
+          </div>
+          <div class="muted">${s.date} · ${s.deliveryMode === "livraison" ? "Livraison (" + fmt(s.deliveryFee) + ")" : "Boutique"}</div>
+          <div class="report-box" style="margin-top:8px;">${s.report}</div>
+          <div class="row" style="margin-top:8px;">
+            <button onclick="copyText(${JSON.stringify(s.report)})">Copier</button>
+            <button class="secondary" onclick="shareWhatsApp(${JSON.stringify(s.report)})">WhatsApp</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderClients() {
+      const map = new Map();
+      for (const s of state.sales) {
+        const key = (s.buyer || "Client libre") + "|" + (s.address || "");
+        const cur = map.get(key) || { buyer: s.buyer || "Client libre", address: s.address || "Boutique", orders: 0, spent: 0 };
+        cur.orders += 1;
+        cur.spent += Number(s.total || 0);
+        map.set(key, cur);
+      }
+      const rows = [...map.values()];
+      const box = document.getElementById("clientsList");
+      if (!rows.length) return box.innerHTML = '<div class="muted">Aucun client enregistré.</div>';
+      box.innerHTML = `<table><thead><tr><th>Client</th><th>Lieu / Adresse</th><th>Achats</th><th>Total</th></tr></thead><tbody>${
+        rows.map(r => `<tr><td>${r.buyer}</td><td>${r.address}</td><td>${r.orders}</td><td>${fmt(r.spent)}</td></tr>`).join("")
+      }</tbody></table>`;
+    }
+
+    function exportCSV() {
+      const rows = [["Ref", "Date", "Client", "Mode", "Livraison", "Adresse", "Total", "Articles"]];
+      for (const s of state.sales) {
+        rows.push([
+          s.ref, s.date, s.buyer || "", s.deliveryMode, s.deliveryFee || 0, s.address || "", s.total,
+          s.items.map(i => `${i.name} x${i.qty} @${i.unitPrice}`).join(" | ")
+        ]);
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadFile("comptes-rendus-ma-boutique.csv", csv, "text/csv;charset=utf-8;");
+    }
+
+    function exportJSON() {
+      downloadFile("ma-boutique-backup.json", JSON.stringify(state, null, 2), "application/json");
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.products) && Array.isArray(parsed.sales)) {
+            state = parsed; saveState(); renderAll(); toast("Sauvegarde restaurée.");
+          }
+        } catch { toast("Fichier JSON invalide."); }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllData() {
+      if (!confirm("Effacer tous les produits et comptes rendus ?")) return;
+      state = { products: [], sales: [] };
+      saleLines = [];
+      addSaleLine();
+      saveState();
+      renderAll();
+      toast("Données réinitialisées.");
+    }
+
+    function downloadFile(name, content, type) {
+      const blob = new Blob([content], { type });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById("saleDate").value = todayISO();
+    addSaleLine();
+    renderAll();
+  </script>
+</body>
+</html>
